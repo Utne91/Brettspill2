@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Brettspill: Andre verdenskrig – 9. trinn</title>
+  <style>
+    :root{
+      --bg:#0f172a;           /* dyp blågrå */
+      --panel:#111827;        /* mørk panel */
+      --card:#1f2937;         /* kort-bakgrunn */
+      --accent:#eab308;       /* gull */
+      --ok:#16a34a;           /* grønn */
+      --err:#dc2626;          /* rød */
+      --muted:#94a3b8;        /* grå tekst */
+    }
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+      color:#e5e7eb;
+      background: radial-gradient(1200px 800px at 20% 10%, #1e293b 0%, #0b1220 60%, #070b14 100%), url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%231b2636"/><stop offset="1" stop-color="%23070b14"/></linearGradient></defs><rect width="100%" height="100%" fill="url(%23g)"/></svg>') center/cover fixed;
+    }
+    header{
+      display:flex;gap:1rem;align-items:center;justify-content:space-between;
+      padding:16px 20px;border-bottom:1px solid #243043;background:linear-gradient(180deg, rgba(34,47,69,.8), rgba(17,24,39,.6));backdrop-filter: blur(6px);
+      position:sticky;top:0;z-index:5;
+    }
+    .title{
+      font-size:clamp(18px,2.6vw,26px);font-weight:800;letter-spacing:.3px;
+    }
+    .subtitle{color:var(--muted);font-size:clamp(12px,1.6vw,14px)}
+    main{display:grid;grid-template-columns: 1fr 380px; gap:16px; padding:16px; max-width:1200px; margin:0 auto;}
+    @media (max-width: 980px){ main{grid-template-columns:1fr;} }
+
+    /* Board */
+    .board{
+      background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><defs><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .18"/></feComponentTransfer></filter></defs><rect width="100%" height="100%" fill="%23121a27"/><g opacity=".35" filter="url(%23n)"><rect x="0" y="0" width="1200" height="800" fill="%23000000"/></g><g opacity=".35" fill="none" stroke="%2334495f" stroke-width="1"><path d="M200,90 C400,70 800,60 1040,120"/><path d="M120,300 C380,280 820,310 1100,260"/><path d="M80,560 C380,520 880,590 1140,540"/></g></svg>') center/cover no-repeat, linear-gradient(180deg,#0f172a,#0b1020);
+      border:1px solid #243043; border-radius:18px; padding:18px; position:relative;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+      min-height:560px;
+    }
+    .grid{
+      display:grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(5, 1fr);
+      gap:8px; height:520px;
+    }
+    .tile{
+      background: linear-gradient(180deg,#1f2937,#1b2433);
+      border:1px solid #2c3a51; border-radius:14px; position:relative;
+      display:flex; align-items:center; justify-content:center;
+      font-weight:700; color:#cdd6e3;
+      text-shadow: 0 1px 0 rgba(0,0,0,.7);
+    }
+    .tile small{position:absolute;top:6px;left:8px;color:#93a3b8;font-weight:600}
+    .tile.bonus{outline:2px dashed #10b981; box-shadow: inset 0 0 0 2px rgba(16,185,129,.3)}
+    .tile.trap{outline:2px dashed #ef4444; box-shadow: inset 0 0 0 2px rgba(239,68,68,.25)}
+    .tile.info{outline:2px dashed #eab308; box-shadow: inset 0 0 0 2px rgba(234,179,8,.25)}
+
+    /* Pawn */
+    .pawn{
+      width:28px;height:28px;border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, #7dd3fc, #38bdf8 40%, #0ea5e9 60%, #0369a1 100%);
+      border:2px solid #0ea5e9;
+      position:absolute; transform: translate(-50%, -50%);
+      transition: all .4s cubic-bezier(.2,.7,.2,1);
+      filter: drop-shadow(0 6px 10px rgba(14,165,233,.4));
+    }
+
+    /* Sidebar */
+    .side{
+      background: linear-gradient(180deg,#0e1624,#0a1220);
+      border:1px solid #243043; border-radius:18px; padding:16px; position:relative;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .card{background: linear-gradient(180deg,#1f2937,#1b2433); border:1px solid #2c3a51; border-radius:14px; padding:14px; margin-bottom:12px}
+    .row{display:flex; gap:8px; align-items:center; justify-content:space-between}
+    .muted{color:var(--muted)}
+    button{
+      appearance:none; border:1px solid #2f3b52; background: linear-gradient(180deg,#233049,#1b2538);
+      color:#e5e7eb; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer;
+      transition: transform .06s ease, box-shadow .2s ease, background .2s ease;
+      box-shadow: 0 6px 16px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    button:hover{transform: translateY(-1px)}
+    button:active{transform: translateY(1px)}
+    .primary{border-color:#3a4c6e; background: linear-gradient(180deg,#2b3b5a,#20304a)}
+    .accent{border-color:#7a5d12; background: linear-gradient(180deg,#3a2e0a,#2a2209); color:#fde68a}
+    .ok{border-color:#14532d; background: linear-gradient(180deg,#1a3b28,#142b1e)}
+    .err{border-color:#5f1717; background: linear-gradient(180deg,#3b1f1f,#2b1717)}
+
+    .question{
+      background: linear-gradient(180deg,#1f2937,#172033);
+      border:1px solid #2c3a51; border-radius:14px; padding:14px; margin-top:10px;
+    }
+    .answers{display:grid; gap:8px; margin-top:10px}
+    .answers button{width:100%; text-align:left}
+
+    .pill{font-size:12px; padding:4px 8px; border-radius:999px; border:1px solid #2f3b52; background:#141c2a; color:#cbd5e1}
+
+    .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%);
+      background:#0b1220; border:1px solid #2c3a51; border-radius:12px; padding:10px 14px; display:none}
+
+    /* Result */
+    .result{
+      position:fixed; inset:0; display:none; place-items:center; backdrop-filter: blur(6px);
+      background: rgba(5,8,14,.6);
+    }
+    .result .modal{width:min(680px, 92vw); background: linear-gradient(180deg,#0f1624,#0a1220); border:1px solid #2c3a51; border-radius:18px; padding:20px}
+    .scorebar{height:12px; background:#111827; border:1px solid #243043; border-radius:999px; overflow:hidden}
+    .scorebar>div{height:100%; background: linear-gradient(90deg,#eab308,#22c55e); width:0%}
+
+    .legend{display:flex; gap:8px; flex-wrap:wrap; font-size:12px}
+    .legend span{display:inline-flex;align-items:center;gap:6px}
+    .dot{width:10px;height:10px;border-radius:50%}
+    .dot.b{background:#10b981}
+    .dot.t{background:#ef4444}
+    .dot.i{background:#eab308}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title">Brettspill – Andre verdenskrig</div>
+      <div class="subtitle">9. trinn · 18 tilfeldige spørsmål pr. runde · offline</div>
+    </div>
+    <div class="legend">
+      <span><span class="dot b"></span> Bonus (hopp frem)</span>
+      <span><span class="dot t"></span> Felle (gå tilbake)</span>
+      <span><span class="dot i"></span> Info (stå over/ekstra kast)</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="board">
+      <div class="grid" id="grid"></div>
+      <div class="pawn" id="pawn" style="left:0;top:0" aria-label="Spillerbrikke"></div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <div class="row"><strong>Runde</strong><span class="pill" id="round">0 / 18</span></div>
+        <div class="row"><span class="muted">Posisjon</span><span id="pos">1</span></div>
+        <div class="row"><span class="muted">Riktige svar</span><span id="correct">0</span></div>
+        <div class="row"><span class="muted">Tid</span><span id="time">00:00</span></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <button class="primary" id="btnStart">Start nytt spill</button>
+          <button class="accent" id="btnRoll" disabled>Kast terning</button>
+          <button class="ok" id="btnInfo" title="Spilleregler">Regler</button>
+        </div>
+        <div class="question" id="qa" style="display:none">
+          <div id="qtext" style="font-weight:700"></div>
+          <div class="answers" id="answers"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700; margin-bottom:6px">Spilleregler (kort)</div>
+        <ol style="margin:0; padding-left:18px; color:#cbd5e1">
+          <li>Klikk <em>Start nytt spill</em>.</li>
+          <li>Klikk <em>Kast terning</em> og flytt til feltet.</li>
+          <li>Svar på spørsmålet. Riktig = bli. Feil = tilbake 1 felt.</li>
+          <li>Bonus/felle kan flytte deg frem/tilbake.</li>
+          <li>Mål: nå felt 30 før spørsmålene tar slutt.</li>
+        </ol>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="result" id="result">
+    <div class="modal">
+      <h2 style="margin:0 0 8px">Resultat</h2>
+      <p id="summary" style="margin-top:0" class="muted"></p>
+      <div class="scorebar" aria-label="Poengsum"><div id="bar"></div></div>
+      <div id="rating" style="margin-top:10px; font-weight:800"></div>
+      <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap">
+        <button class="primary" onclick="downloadLog()">Last ned resultat (CSV)</button>
+        <button class="ok" onclick="location.reload()">Spill igjen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Enkel lyd (WebAudio) ----------
+    const AudioUnit = (()=>{
+      let ctx; const ensure=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+      function beep(type='ok'){
+        const c=ensure();
+        const o=c.createOscillator();
+        const g=c.createGain();
+        o.type= type==='ok' ? 'triangle' : 'square';
+        o.frequency.value= type==='ok' ? 880 : 180;
+        g.gain.value=0.001; // start lavt
+        o.connect(g).connect(c.destination);
+        o.start();
+        // ramp
+        g.gain.exponentialRampToValueAtTime(0.12, c.currentTime+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime+0.15);
+        o.stop(c.currentTime+0.16);
+      }
+      return { ok:()=>beep('ok'), err:()=>beep('err') };
+    })();
+
+    // ---------- Spørsmål (50 stk) ----------
+    const BANK = [
+      {q:"Når startet andre verdenskrig?", a:["1914","1939","1945","1929"], c:1},
+      {q:"Hvem var leder i Tyskland under krigen?", a:["Josef Stalin","Winston Churchill","Adolf Hitler","Franklin D. Roosevelt"], c:2},
+      {q:"Hvilket land ble angrepet av Tyskland 1. september 1939?", a:["Norge","Polen","Danmark","Frankrike"], c:1},
+      {q:"Hva kalles nazistenes symbol?", a:["Stjerne","Hakekors","Kors","Måne"], c:1},
+      {q:"Norges konge under krigen?", a:["Haakon VII","Harald V","Olav V","Christian X"], c:0},
+      {q:"Norsk statsminister i eksil i London?", a:["Vidkun Quisling","Johan Nygaardsvold","Trygve Bratteli","Einar Gerhardsen"], c:1},
+      {q:"Når ble Norge angrepet av Tyskland?", a:["9. april 1940","17. mai 1940","8. mai 1945","1. sept. 1939"], c:0},
+      {q:"Britisk statsminister mesteparten av krigen?", a:["Winston Churchill","Neville Chamberlain","Margaret Thatcher","Tony Blair"], c:0},
+      {q:"Kjent norsk motstandsmann?", a:["Max Manus","Vidkun Quisling","Otto Ruge","Henry Rinnan"], c:0},
+      {q:"Hva kalles dagen Norge ble fritt?", a:["1. mai","8. mai","9. april","17. mai"], c:1},
+      {q:"Hva betyr okkupasjon?", a:["Å hjelpe et land","Å overta et land med makt","Å besøke et land","Å lage lover"], c:1},
+      {q:"Nazistenes ideologi heter?", a:["Kommunisme","Nazisme","Liberalisme","Sosialisme"], c:1},
+      {q:"Hva kalles jødeforfølgelsen?", a:["Kald krig","Holocaust","Apartheid","Berlinblokaden"], c:1},
+      {q:"Hvilket land var på aksemaktenes side?", a:["USA","Storbritannia","Japan","Sovjetunionen"], c:2},
+      {q:"Hva ødela Hiroshima og Nagasaki?", a:["Stridsvogner","Atombomber","Giftgass","Raketter"], c:1},
+      {q:"Leder i Sovjetunionen?", a:["Vladimir Lenin","Josef Stalin","Leon Trotsky","Nikita Khrusjtsjov"], c:1},
+      {q:"Tysk hemmelig politi?", a:["Stasi","Gestapo","KGB","CIA"], c:1},
+      {q:"Hvorfor ble barn sendt til landsbygda?", a:["Lære jordbruk","Tryggere fra bombing","Bedre skole","Hjelpe foreldre"], c:1},
+      {q:"Hva ble Quisling kjent som?", a:["Motstandshelt","Landsforræder","Konge","General"], c:1},
+      {q:"Hvilket land ble delt i to etter krigen?", a:["Frankrike","Tyskland","Italia","Polen"], c:1},
+      {q:"Aksjonen mot tungtvannet i Telemark?", a:["Operasjon Vinter","Tungtvannsaksjonen","Operasjon Måne","Operasjon Båt"], c:1},
+      {q:"Hva betyr blitzkrieg?", a:["Lynkrig","Forsvarslinje","Luftskip","Sjøslag"], c:0},
+      {q:"Hvilket land styrte Mussolini?", a:["Italia","Spania","Tyskland","Frankrike"], c:0},
+      {q:"Hva kalles fly som slipper bomber?", a:["Kampfly","Bombefly","Transportfly","Speiderfly"], c:1},
+      {q:"Hvor ble jøder sendt?", a:["Hoteller","Konsentrasjonsleirer","Sykehus","Skoler"], c:1},
+      {q:"D-dagen handlet om?", a:["Invasjon av Normandie","Slaget ved Stalingrad","Frigjøring av Norge","Angrep på Pearl Harbor"], c:0},
+      {q:"Når sluttet krigen i verden?", a:["1944","1945","1940","1939"], c:1},
+      {q:"Dato for Hiroshima-bomben?", a:["8. mai 1945","6. august 1945","1. sept. 1939","9. april 1940"], c:1},
+      {q:"Hva var Pearl Harbor?", a:["Amerikansk marinebase","Japansk øy","Tysk by","Britisk festning"], c:0},
+      {q:"Hvilken side var Norge på?", a:["De allierte","Aksemaktene","Nøytral","Ingen"], c:0},
+      {q:"Hva var navnet på tyskernes ubåter?", a:["U-båter","Z-båter","K-båter","S-båter"], c:0},
+      {q:"Hva var London-blitzen?", a:["Lynkrig i Polen","Tyske bombeangrep på London","Britisk angrep på Berlin","Evakuering fra Dunkerque"], c:1},
+      {q:"Hvem var USAs president da krigen sluttet i Europa?", a:["Franklin D. Roosevelt","Harry S. Truman","Dwight D. Eisenhower","John F. Kennedy"], c:1},
+      {q:"Hva betyr motstandsbevegelsen?", a:["Folk som samarbeidet","Folk som kjempet imot okkupasjonen","Utenlandske soldater","Aviser"], c:1},
+      {q:"Hvor lå konsentrasjonsleiren Auschwitz?", a:["Tyskland","Polen","Frankrike","Italia"], c:1},
+      {q:"Hva var slaget ved Stalingrad?", a:["Sjøslag","Stort land-slag mellom Tyskland og Sovjet","Luftkamp","Ingen strid"], c:1},
+      {q:"Hva skjedde på Evakueringen ved Dunkerque?", a:["Tyske soldater reddet","Britiske og franske soldater ble reddet over havet","Bombing av London","USA gikk inn i krigen"], c:1},
+      {q:"Hva var Narvik viktig for?", a:["Kull","Jernmalm","Olje","Gull"], c:1},
+      {q:"Hva kaltes tyskernes forsvar langs kysten?", a:["Maginot-linjen","Atlanterhavsvollen","Berlinmuren","Jernteppet"], c:1},
+      {q:"Hvem var Anne Frank?", a:["Tysk soldat","Jødisk jente som skrev dagbok","Britisk spion","Russisk pilot"], c:1},
+      {q:"Hva betyr sensur?", a:["Fri presse","Myndighetene kontrollerer informasjon","Gratis aviser","Radio uten reklame"], c:1},
+      {q:"Hvem var leder for det tyske flyvåpenet (Luftwaffe)?", a:["Heinrich Himmler","Hermann Göring","Erwin Rommel","Joseph Goebbels"], c:1},
+      {q:"Hva var Operasjon Barbarossa?", a:["Tysk angrep på Sovjetunionen","Britisk angrep på Norge","Japansk angrep på USA","Fransk angrep på Italia"], c:0},
+      {q:"Hva var en rasjoneringskort?", a:["Kart over byer","Kort for å få matvarer","Soldat-ID","Reisekort"], c:1},
+      {q:"Hvem var Franklin D. Roosevelt?", a:["USAs president store deler av krigen","Britisk general","Sovjetisk leder","Fransk president"], c:0},
+      {q:"Hva var Gestapos oppgave?", a:["Hjelpe motstand","Hemmet politi som skulle finne motstandere","Flyplassvakter","Grensekontroll"], c:1},
+      {q:"Hva er en propagandaplakat?", a:["Reklame for mat","Plakat som skal påvirke folks meninger","Kinoprogram","Værmelding"], c:1},
+      {q:"Hva skjedde 7. desember 1941?", a:["Invasjon av Normandie","Angrep på Pearl Harbor","Tysk kapitulasjon","Norges frigjøring"], c:1},
+      {q:"Hva betyr å kapitulere?", a:["Å angripe","Å gi opp","Å forhandle","Å skjule seg"], c:1},
+      {q:"Hva het motstandsgruppen kjent for avis og sabotasje i Oslo?", a:["Oslogjengen","Bergensgjengen","Trondheimsgruppen","Nordlys"], c:0},
+      {q:"Hva markerer 8. mai i Norge?", a:["Julaften","Frigjøringsdagen","Arbeidernes dag","Kongens bursdag"], c:1},
+      {q:"Hvem var Erwin Rommel?", a:["Tysk ørkengeneral","Britisk admiral","Sovjetisk pilot","Amerikansk president"], c:0},
+      {q:"Hva var FN (De forente nasjoner) opprettet for i 1945?", a:["Mer krig","Samarbeid og fred","Handel med våpen","Kolonier"], c:1}
+    ];
+
+    // ---------- Brettoppsett ----------
+    const SIZE = 30; // 30 felt
+    const bonus = { 4:+2, 9:-2, 12:+3, 15:-3, 18:+2, 21:-2, 24:+3, 27:-4 };
+    const info  = { 7:'Stå over neste kast', 20:'Ekstra kast', 25:'Ekstra kast' };
+
+    const grid = document.getElementById('grid');
+    const pawn = document.getElementById('pawn');
+    const roundEl = document.getElementById('round');
+    const posEl = document.getElementById('pos');
+    const correctEl = document.getElementById('correct');
+    const timeEl = document.getElementById('time');
+    const toast = document.getElementById('toast');
+    const qa = document.getElementById('qa');
+    const qtext = document.getElementById('qtext');
+    const answersEl = document.getElementById('answers');
+
+    let state = {
+      active:false,
+      startTime:0,
+      pos:1,
+      correct:0,
+      rounds:0,
+      skip:false,
+      questions:[],
+      log:[]
+    };
+
+    function fmtTime(sec){
+      const m=Math.floor(sec/60).toString().padStart(2,'0');
+      const s=Math.floor(sec%60).toString().padStart(2,'0');
+      return `${m}:${s}`;
+    }
+
+    function tick(){
+      if(!state.active) return;
+      const t = (performance.now()-state.startTime)/1000;
+      timeEl.textContent = fmtTime(t);
+      requestAnimationFrame(tick);
+    }
+
+    function showToast(msg){
+      toast.textContent = msg; toast.style.display='block';
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=> toast.style.display='none', 1400);
+    }
+
+    function createBoard(){
+      grid.innerHTML='';
+      for(let i=1;i<=SIZE;i++){
+        const d=document.createElement('div');
+        d.className='tile';
+        const label=document.createElement('small');
+        label.textContent=i; d.appendChild(label);
+        if(bonus[i]){ d.classList.add( bonus[i]>0 ? 'bonus':'trap' ); d.title = bonus[i]>0? `Bonus: hopp frem ${bonus[i]}`:`Felle: gå tilbake ${-bonus[i]}`; }
+        if(info[i]){ d.classList.add('info'); d.title = info[i]; }
+        grid.appendChild(d);
+      }
+      placePawn(1);
+    }
+
+    function placePawn(n){
+      // grid is 6 cols x 5 rows; tiles added 1..30
+      const idx = n-1;
+      const col = idx % 6; // 0..5
+      const row = Math.floor(idx/6); // 0..4
+      const cell = grid.children[idx];
+      const rect = cell.getBoundingClientRect();
+      const grect = grid.getBoundingClientRect();
+      const x = rect.left - grect.left + rect.width/2 + 18; // +board padding
+      const y = rect.top - grect.top + rect.height/2 + 18;
+      pawn.style.left = x + 'px';
+      pawn.style.top  = y + 'px';
+      posEl.textContent = n;
+    }
+
+    function shuffle(arr){
+      for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
+      return arr;
+    }
+
+    function pickQuestions(){
+      const copy = [...BANK];
+      shuffle(copy);
+      const picked = copy.slice(0,18).map((o,ix)=>({ ...o, id:ix+1 }));
+      return picked;
+    }
+
+    function start(){
+      state = {active:true, startTime:performance.now(), pos:1, correct:0, rounds:0, skip:false, questions:pickQuestions(), log:[]};
+      roundEl.textContent = `0 / ${state.questions.length}`;
+      correctEl.textContent = '0';
+      qa.style.display='none';
+      document.getElementById('btnRoll').disabled=false;
+      tick(); placePawn(1);
+      showToast('Spill i gang!');
+    }
+
+    function roll(){
+      if(!state.active) return;
+      if(state.skip){ showToast('Du står over dette kastet.'); state.skip=false; document.getElementById('btnRoll').disabled=false; ask(); return; }
+      const n = 1+Math.floor(Math.random()*6);
+      const to = Math.min(SIZE, state.pos + n);
+      state.lastRoll=n;
+      placePawn(to);
+      state.pos = to;
+      document.getElementById('btnRoll').disabled=true;
+      ask();
+    }
+
+    function ask(){
+      if(state.rounds>=state.questions.length || state.pos>=SIZE){ finish(); return; }
+      const q = state.questions[state.rounds];
+      qtext.textContent = q.q;
+      const idxs=[0,1,2,3]; shuffle(idxs);
+      answersEl.innerHTML='';
+      idxs.forEach((k)=>{
+        const b=document.createElement('button');
+        b.textContent = q.a[k];
+        b.onclick = ()=> answer(q, k);
+        answersEl.appendChild(b);
+      });
+      qa.style.display='block';
+    }
+
+    function applyTileEffects(){
+      // bonus/felle
+      if(bonus[state.pos]){
+        const delta = bonus[state.pos];
+        state.pos = Math.max(1, Math.min(SIZE, state.pos + delta));
+        placePawn(state.pos);
+        showToast(delta>0?`Bonus! Frem ${delta}`:`Felle! Tilbake ${-delta}`);
+      }
+      if(info[state.pos]){
+        if(info[state.pos].includes('Stå over')){ state.skip=true; showToast('Neste kast: stå over'); }
+        if(info[state.pos].includes('Ekstra kast')){ showToast('Du får et ekstra kast!'); document.getElementById('btnRoll').disabled=false; }
+      }
+    }
+
+    function answer(q, pick){
+      const correct = (pick===q.c);
+      state.rounds++;
+      roundEl.textContent = `${state.rounds} / ${state.questions.length}`;
+
+      state.log.push({
+        runde: state.rounds,
+        posisjon: state.pos,
+        spm: q.q,
+        valgt: q.a[pick],
+        riktig: q.a[q.c],
+        treff: correct?1:0,
+        tid: timeEl.textContent
+      });
+
+      if(correct){
+        state.correct++; correctEl.textContent = state.correct;
+        AudioUnit.ok(); showToast('Riktig!');
+        applyTileEffects();
+      } else {
+        AudioUnit.err(); showToast('Feil – tilbake 1 felt');
+        state.pos = Math.max(1, state.pos-1); placePawn(state.pos);
+      }
+
+      if(state.pos>=SIZE || state.rounds>=state.questions.length){ finish(); }
+      else { document.getElementById('btnRoll').disabled=false; }
+    }
+
+    function finish(){
+      state.active=false;
+      const total = state.questions.length;
+      const p = Math.round((state.correct/total)*100);
+      const t = timeEl.textContent;
+      const msg = `Riktige: ${state.correct} av ${total} · Tid: ${t} · Felt: ${state.pos}/${SIZE}`;
+      document.getElementById('summary').textContent = msg;
+      const bar = document.getElementById('bar'); bar.style.width = p+'%';
+      const rate = document.getElementById('rating');
+      let label, cls;
+      if(p>=80) { label='Mester'; cls='ok'; }
+      else if(p>=50) { label='Bra jobba'; cls='accent'; }
+      else { label='Øv mer'; cls='err'; }
+      rate.innerHTML = `<span class="pill ${cls}">${label}</span>`;
+      document.getElementById('result').style.display='grid';
+    }
+
+    function downloadLog(){
+      const rows = [['Runde','Posisjon','Spørsmål','Valgt svar','Riktig svar','Treff (1/0)','Tid']]
+        .concat(state.log.map(r=>[r.runde,r.posisjon,`"${r.spm.replaceAll('"','""')}"`,`"${r.valgt.replaceAll('"','""')}"`,`"${r.riktig.replaceAll('"','""')}"`,r.treff,r.tid]));
+      const csv = rows.map(r=>r.join(',')).join('\n');
+      const blob = new Blob(["\ufeff"+csv], {type:'text/csv;charset=utf-8'}); // utf-8-sig
+      const url = URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download='resultat_andre_verdenskrig.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // UI hooks
+    document.getElementById('btnStart').addEventListener('click', ()=>{ createBoard(); start(); });
+    document.getElementById('btnRoll').addEventListener('click', roll);
+    document.getElementById('btnInfo').addEventListener('click', ()=>{
+      alert('Mål: nå felt 30.\n1) Start spill. 2) Kast terning. 3) Svar. Riktig = bli, feil = tilbake 1.\nBonus/felle kan flytte deg. Noen felt gir ekstra kast eller stå over.');
+    });
+
+    // Første render
+    createBoard();
+  </script>
+</body>
+</html>
